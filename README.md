@@ -116,6 +116,26 @@ defer cancel()
 _ = b.Close(ctx)
 ```
 
+## Listing messages
+
+`b.List(ctx, opts)` is a read-only, paginated view for admin pages and reports. Pages are newest first and use a
+cursor (`Before`) instead of offsets, so they do not shift while new messages arrive.
+
+```go
+// Failed messages of one topic, 20 per page.
+page, err := b.List(ctx, qlite.ListOptions{Topic: "resize", Archived: true, FailedOnly: true, Limit: 20})
+for _, m := range page.Messages {
+    fmt.Println(m.ID, m.Topic, m.Error, m.Tries, m.Payload.Val) // Payload is decoded JSON (map, slice, ...).
+}
+
+// Next page, until page.Next == 0.
+page, err = b.List(ctx, qlite.ListOptions{Topic: "resize", Archived: true, FailedOnly: true, Limit: 20, Before: page.Next})
+```
+
+* `Archived: false` lists pending and running messages, `Archived: true` lists processed ones (`FailedOnly` keeps
+  those with an error). They have independent ids, so they are separate lists.
+* History is only as long as the archive: with the default cleanup only the newest 10000 messages are there.
+
 ## Monitoring
 
 `b.Stats(ctx)` returns a cheap snapshot for a metrics endpoint or a health page: `Pending` (including scheduled
